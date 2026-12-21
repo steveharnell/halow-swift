@@ -183,3 +183,13 @@ public func runSelfTests() throws {
     try require(!NetAT.queries.contains("at+fwupg"), "upgrade unexpectedly allowed")
     print("8 protocol and read-only checks passed")
 }
+
+extension NetAT {
+    public func apply(_ setting: Setting, from old: String, to new: String, target: MAC) throws -> QueryResult {
+        try setting.apply(from: old, to: new, target: target, read: {
+            try self.query(setting.query, target: target)
+        }, send: { command in
+            _ = try self.exchange(kind: 3, target: target, text: command)
+        })
+    }
+}

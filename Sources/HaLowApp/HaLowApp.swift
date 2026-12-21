@@ -27,13 +27,13 @@ struct HaLowSwiftApp: App {
             CommandGroup(after: .newItem) {
                 Button("Scan for Bridges") { model.scan() }
                     .keyboardShortcut("d", modifiers: [.command])
-                    .disabled(model.isBusy)
+                    .disabled(model.editing || model.isBusy)
                 Button("Refresh Bridge") { model.refresh() }
                     .keyboardShortcut("r", modifiers: [.command])
-                    .disabled(model.isBusy || model.selected == nil)
+                    .disabled(model.editing || model.isBusy || model.selected == nil)
                 Button("Export Snapshot…") { model.exportSnapshot() }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
-                    .disabled(model.isBusy || !model.hasResults)
+                    .disabled(model.editing || model.isBusy || !model.hasResults)
             }
         }
     }
@@ -69,13 +69,23 @@ private struct BridgeWindow: View {
             .background(Color(nsColor: .windowBackgroundColor))
         }
         .tint(accent)
+        .sheet(isPresented: $model.editing) {
+            if let device = model.selected {
+                SettingsEditor(model: model, device: device, interface: model.adapterID)
+            }
+        }
         .toolbar {
             ToolbarItemGroup {
+                Button { model.editing = true } label: {
+                    Label("Edit Settings", systemImage: "slider.horizontal.3").labelStyle(.titleAndIcon)
+                }
+                .disabled(model.isBusy || model.editable.isEmpty || model.selected == nil)
+                .help("Change the network name, bandwidth or radio role")
                 Button { model.refresh() } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .disabled(model.isBusy || model.selected == nil)
+                    .disabled(model.editing || model.isBusy || model.selected == nil)
                     .help("Read the current bridge settings (⌘R)")
                 Button { model.exportSnapshot() } label: { Label("Export", systemImage: "square.and.arrow.up") }
-                    .disabled(model.isBusy || !model.hasResults)
+                    .disabled(model.editing || model.isBusy || !model.hasResults)
                     .help("Export a snapshot of the current readings")
             }
         }
@@ -101,7 +111,7 @@ private struct BridgeWindow: View {
                 if model.adapters.isEmpty { Text("No active adapters").tag("") }
                 ForEach(model.adapters) { adapter in Text(adapter.label).tag(adapter.id) }
             }
-            .labelsHidden().disabled(model.isBusy)
+            .labelsHidden().disabled(model.editing || model.isBusy)
             .onChange(of: model.adapterID) { _ in model.scan() }
             if let adapter = model.adapter {
                 Text(adapter.addresses.joined(separator: " · "))
@@ -112,7 +122,7 @@ private struct BridgeWindow: View {
                 Label("Scan for bridges", systemImage: "dot.radiowaves.left.and.right")
                     .frame(maxWidth: .infinity).padding(.vertical, 4)
             }
-            .buttonStyle(.borderedProminent).disabled(model.isBusy)
+            .buttonStyle(.borderedProminent).disabled(model.editing || model.isBusy)
             .padding(.top, 16).padding(.bottom, 26)
 
             HStack {
@@ -148,7 +158,7 @@ private struct BridgeWindow: View {
                                 .background(model.selectedID == device.text ? accent.opacity(0.1) : .clear,
                                             in: RoundedRectangle(cornerRadius: 10))
                             }
-                            .buttonStyle(.plain).disabled(model.isBusy)
+                            .buttonStyle(.plain).disabled(model.editing || model.isBusy)
                         }
                     }
                 }
@@ -304,7 +314,7 @@ private struct BridgeWindow: View {
                 Text(model.activity).font(.system(size: 11)).foregroundStyle(.secondary)
                 ProgressView(value: model.progress).frame(width: 80)
                 Spacer()
-                Button("Stop") { model.cancel() }.buttonStyle(.borderless).font(.system(size: 11))
+                Button("Stop") { model.cancel() }.disabled(model.applying).buttonStyle(.borderless).font(.system(size: 11))
             } else {
                 Image(systemName: model.hasResults ? "checkmark.circle" : "circle.dotted")
                     .font(.system(size: 11)).foregroundStyle(model.hasResults ? accent : .secondary)

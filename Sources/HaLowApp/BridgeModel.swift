@@ -51,6 +51,10 @@ struct Adapter: Identifiable, Hashable {
 
 // Blocking BSD socket calls run on this actor, never on the SwiftUI main actor.
 actor BridgeService {
+    func apply(interface: String, device: MAC, setting: Setting, old: String, new: String) throws {
+        _ = try NetAT(interface: interface).apply(setting, from: old, to: new, target: device)
+    }
+
     func discover(interface: String) throws -> [MAC] {
         try Task.checkCancellation()
         return try NetAT(interface: interface).discover()
@@ -76,6 +80,8 @@ final class BridgeModel: ObservableObject {
     @Published var error: String?
     @Published var refreshedAt: Date?
     @Published var hasScanned = false
+    @Published var editing = false
+    @Published var applying = false
     private let service = BridgeService()
     private var operation: Task<Void, Never>?
     private var generation = UUID()
@@ -95,7 +101,31 @@ final class BridgeModel: ObservableObject {
         }
     }
 
+    var editable: [Setting] {
+        Setting.allCases.filter { $0.parse(reading($0.query)) != nil }
+    }
+
+    func apply(_ setting: Setting, old: String, new: String, device: MAC, interface: String) async throws {
+        guard !isBusy, selected == device, adapterID == interface,
+              setting.parse(reading(setting.query)) == old else {
+            throw ProbeError("Selection changed. Close the editor and refresh.")
+        }
+        applying = true
+        isBusy = true
+        activity = "Checking and applying change…"
+        error = nil
+        readings = []
+        refreshedAt = nil
+        defer {
+            applying = false
+            isBusy = false
+            refresh()
+        }
+        try await service.apply(interface: interface, device: device, setting: setting, old: old, new: new)
+    }
+
     func scan() {
+        guard !applying, !editing else { return }
         cancel()
         updateAdapters()
         guard !adapterID.isEmpty else {
@@ -166,6 +196,7 @@ final class BridgeModel: ObservableObject {
     }
 
     func cancel() {
+        guard !applying else { return }
         generation = UUID()
         operation?.cancel(); operation = nil; isBusy = false
         activity = "Stopped"
@@ -216,7 +247,7 @@ final class BridgeModel: ObservableObject {
             let capturedAt: Date
             let interface: String
             let deviceMAC: String
-            let changesMade = false
+            let snapshotType = "readback"
             let queries: [QueryResult]
         }
         let snapshot = Snapshot(capturedAt: refreshedAt ?? Date(), interface: adapterID,

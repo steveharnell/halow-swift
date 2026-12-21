@@ -4,7 +4,7 @@ Native Swift tools for configuring REUMAR/Taixin-compatible Wi-Fi HaLow Ethernet
 
 The native **SwiftUI macOS window** discovers bridges on a selected network adapter and displays their role, SSID, channel bandwidth, channel list, configured transmit power, security mode, and wireless connection state. It supports refresh, cancellation, response details, and local JSON snapshot export. The companion command-line reader uses the same shared transport.
 
-The prototype has been compiled and tested against a connected REUMAR bridge. Discovery and all seven queries succeeded. Eight protocol checks also passed. Configuration writes and firmware operations are not implemented.
+The prototype has been compiled and tested against a connected REUMAR bridge. Discovery and all seven queries succeeded. Eight protocol checks also passed. The settings editor is experimental. Its writes have been tested with simulated replies only.
 
 ## Launch the graphical app
 
@@ -15,7 +15,15 @@ open "dist/HaLow Swift.app"
 
 The build script creates a locally signed development app with a native window and app icon. It scans an active Ethernet adapter on launch. Choose another adapter in the sidebar when needed. Snapshot exports contain the device identifier and SSID and are saved only when requested.
 
-The window currently displays live settings. Configuration editing and firmware operations are not implemented. This local development build is not a notarized or sandboxed distribution build.
+## Change a setting (0.2.0)
+
+Connect directly over trusted Ethernet. Select the bridge by its identifier, export a baseline snapshot, then choose **Edit Settings**. Choose a network name, bandwidth or role, review the old and new values, and confirm **Apply Change**. Each change targets one device. The editor only offers settings with recognized readings. Network names must use 1–32 ASCII letters, digits, dots, underscores or hyphens.
+
+The app checks the old value again, sends the change once, then reads back the result. A timeout can mean the change already happened. Reconnect and refresh before retrying. Changing radio settings can break the wireless link. Keep both ends compatible and maintain wired access for recovery. No automatic rollback, reboot or persistence guarantee is provided.
+
+Only the GUI supports edits. Passwords, security, channels and power remain outside the write controls. Run `swift test` for simulated write tests.
+
+This local development build is not a notarized or sandboxed distribution build.
 
 ## Command-line reader
 
@@ -47,7 +55,7 @@ Only one NetAT utility should bind UDP port 56789 at a time. Allow local-network
 
 The bridge's NetAT protocol uses UDP port 56789 and a small binary header around AT command text. The implementation uses native BSD sockets through Swift's `Darwin` module, binds to the selected interface, and sends UDP broadcasts. Replies are correlated by a random transaction cookie and device identifier. This supports units that reply using source IP `0.0.0.0`.
 
-The command allowlist contains seven reads. The executable cannot change configuration, reboot, reset, or flash firmware. It does not read passwords or keys, although JSON output includes device identifiers and the SSID. Keep captures local unless deliberately anonymized.
+The command allowlist contains seven reads. The command-line reader cannot change configuration, reboot, reset, or flash firmware. It does not read passwords or keys, although JSON output includes device identifiers and the SSID. Keep captures local unless deliberately anonymized.
 
 The transport currently uses fixed response windows, retries silent reads once, and joins multipart replies in arrival order. The GUI runs socket work on a separate actor and supports cancellation between transactions. Closing a pending operation can take up to the current transaction timeout. Firmware capability detection and distribution signing/sandbox validation remain future work.
 

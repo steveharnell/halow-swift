@@ -10,6 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "HaLowCore"),
+        .testTarget(name: "HaLowCoreTests", dependencies: ["HaLowCore"]),
         .executableTarget(name: "HaLowProbe", dependencies: ["HaLowCore"]),
         .executableTarget(name: "HaLowApp", dependencies: ["HaLowCore"])
     ]

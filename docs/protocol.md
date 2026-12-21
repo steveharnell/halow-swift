@@ -30,7 +30,13 @@ Message types are `1` discovery request, `2` discovery response, `3` AT command 
 | Security mode | `at+keymgmt?` |
 | Wireless connection state | `at+conn_state` |
 
-These are the prototype's complete command allowlist. No configuration setters have been validated by this project.
+These seven reads are the complete CLI allowlist.
+
+## Experimental GUI setters
+
+The GUI uses legacy `at+ssid=<name>`, `at+bss_bw=<1|2|4|8>` and `at+mode=<1|2>` (1 for STA, 2 for AP). The [legacy setup example](https://github.com/aliosa27/taixin_tools/blob/7436a1dd1a99161f11935dbcacc53391c6145666/luci-app-taixintools/luasrc/view/taixintools/netat.htm) informed these mappings. They have only been tested against simulated replies here. The firmware revision and persistence behavior on the physical radio remain unknown.
+
+A fresh matching read is required before sending one targeted setter. The editor checks a new read afterward, even on a missing acknowledgement. This check cannot prevent a concurrent change between requests. Use a trusted interface because NetAT broadcasts the payload.
 
 The Taixin channel convention represents frequency in tenths of MHz. For example, the generic device value `9160` represents 916 MHz. The transmit-power query reports a setting, not an RF measurement.
 
@@ -40,7 +46,7 @@ The tested unit did not support the firmware-version queries attempted. A newer 
 
 Serialize transactions. Collect replies within a bounded window, and distinguish a timeout, unsupported command, device error, and a valid disconnected state. UDP can lose, duplicate, and reorder packets. The reviewed response format has no per-part sequence number; reconstructing incomplete multipart replies by guessing is not reliable.
 
-For future writes, a timeout means unknown state. Read the setting back before deciding whether another setter is necessary. Do not automatically retry actions such as pairing, reset, or reboot.
+For writes, a timeout means unknown state. Read the setting back before deciding whether another setter is necessary. Do not automatically retry actions such as pairing, reset, or reboot.
 
 ## References
 
